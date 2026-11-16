@@ -11,7 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  image: ^4.9.1
+  # Apps' portable ZIP profiles pin archive 4.3.0. image 4.11 uses decodeLazy
+  # from newer archive versions despite its permissive dependency constraint.
+  image: '>=4.9.1 <4.11.0'
   flutter_webrtc: ^1.6.2+hotfix.3
 
 dev_dependencies:

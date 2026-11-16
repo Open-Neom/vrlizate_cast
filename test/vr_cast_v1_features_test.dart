@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vrlizate_cast/src/vr_cast_transport.dart';
 import 'package:vrlizate_cast/vrlizate_cast.dart';
 
 class _FakeServerTransport implements VrCastServerTransport {

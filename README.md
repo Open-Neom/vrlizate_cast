@@ -41,19 +41,23 @@ El objetivo inicial es **24 FPS**, con un máximo solicitado de 1,8 Mbps. La cap
 
 El vídeo lleva la composición de la app, incluidos estéreo y passthrough visible; el receptor puede presentar un ojo sin estirar la imagen. Solo se transmite vídeo: **no incluye micrófono ni audio de la experiencia**. Los controles Bluetooth no cambian al conectar o perder el vídeo. La señalización HTTP autenticada usa la misma sesión LAN y el vídeo viaja por WebRTC entre los dispositivos; no se configuran servidores STUN/TURN ni retransmisión por Internet. Se admite un espectador WebRTC; `maxViewers` sigue regulando las solicitudes de la vista previa JPEG.
 
-## Fork requerido en la aplicación consumidora
+## Dependencia de captura iOS y distribución del SDK
 
 El paquete incluye una copia reproducible de **`flutter_webrtc 1.6.2+hotfix.3`** en [`third_party/flutter_webrtc`](third_party/flutter_webrtc/UPSTREAM.md), con `LICENSE`, `NOTICE`, procedencia y hashes originales. El parche iOS elimina el límite fijo de 8 FPS del capturador foreground de ReplayKit, interpreta límites de resolución/FPS y añade cancelación durante el consentimiento. No modifica los códecs ni la versión de WebRTC-SDK.
 
-La aplicación Flutter que consume el SDK debe resolver **esa copia**, mediante un override en su propio `pubspec.yaml` o `pubspec_overrides.yaml`. Los overrides del paquete dependiente no se heredan. Ejemplo para una app ubicada junto al directorio `neom_modules`:
+El reproductor de la distribución fuente del SDK resuelve **esa copia** con overrides relativos generados al empaquetar. Una aplicación Flutter independiente debe incluir el override en su propio `pubspec.yaml` o `pubspec_overrides.yaml`: los overrides del paquete dependiente no se heredan. Por ejemplo, si la app y el SDK extraído en una carpeta llamada `sdk` son vecinos:
 
 ```yaml
 dependency_overrides:
   flutter_webrtc:
-    path: ../neom_modules/vr/vrlizate_cast/third_party/flutter_webrtc
+    path: ../sdk/vrlizate_cast/third_party/flutter_webrtc
 ```
 
-Adapta la ruta a tu checkout y conserva los demás overrides que ya utilice la app. Ejecuta `flutter pub get` desde la app y actualiza sus dependencias nativas iOS con el flujo Flutter/CocoaPods habitual. No edites `.pub-cache`. El helper de cancelación y las garantías de admisión descritas aquí pertenecen al fork; resolver el paquete publicado sin este parche no proporciona esa API.
+Conserva los demás overrides del SDK que utilice la app. Ejecuta `flutter pub get` desde la app y actualiza sus dependencias nativas iOS con el flujo Flutter/CocoaPods habitual. No edites `.pub-cache`.
+
+Cast también compila con el `flutter_webrtc` publicado: utiliza su API pública de canal y no depende de un símbolo Dart exclusivo del fork. La captura iOS sí exige la extensión nativa `cancelPendingDisplayMedia`. Antes de solicitar ReplayKit se verifica su ACK de cierre; si falta o falla, se devuelve `capture-privacy-unavailable` **sin abrir la captura ni el aviso de consentimiento**. La vista JPEG y la recepción WebRTC conservan su disponibilidad. La cancelación durante la verificación invalida la sesión, de modo que un ACK tardío no inicia otra captura. Los errores de cierre siguen propagándose a la cortina de privacidad.
+
+La dependencia `image` está acotada a versiones anteriores a `4.11.0` para coexistir con `archive 4.3.0`, usado por los perfiles ZIP de Apps. `image 4.11.0` utiliza `decodeLazy` de versiones posteriores de archive pese a su restricción declarada más amplia. Esta cota evita una resolución aparentemente válida que luego no compila; no requiere cambiar el formato de los paquetes `.vrlz`.
 
 Para añadir vídeo al host:
 

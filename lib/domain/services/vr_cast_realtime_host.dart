@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../utils/constants/vr_cast_signaling_constants.dart';
 import '../models/vr_cast_sdp_policy.dart';
+import 'vr_cast_native_display_capture.dart';
 
 /// One foreground, video-only LAN spectator. Screen capture belongs to the
 /// same source/lease as the HTTP cast and is revoked when that source changes.
@@ -30,10 +32,11 @@ class VrCastRealtimeHost extends ChangeNotifier {
        _captureSupported =
            captureDisplay != null ||
            (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS),
+       _usesNativeCapture = captureDisplay == null,
        _createPeer =
            createPeer ??
            ((configuration) => createPeerConnection(configuration)),
-       _cancelDisplay = cancelDisplay ?? Helper.cancelPendingDisplayMedia,
+       _cancelDisplay = cancelDisplay ?? VrCastNativeDisplayCapture.cancel,
        _senderCapabilities = senderCapabilities ?? getRtpSenderCapabilities,
        _now = now ?? DateTime.now;
 
@@ -41,6 +44,7 @@ class VrCastRealtimeHost extends ChangeNotifier {
   // This release validates ReplayKit capture. Android remains a receive-only
   // WebRTC peer until MediaProjection's foreground admission is integrated.
   final bool _captureSupported;
+  final bool _usesNativeCapture;
   final Future<RTCPeerConnection> Function(Map<String, dynamic>) _createPeer;
   final Future<void> Function() _cancelDisplay;
   final Future<RTCRtpCapabilities> Function(String) _senderCapabilities;
@@ -162,6 +166,24 @@ class VrCastRealtimeHost extends ChangeNotifier {
     _RealtimeSession session,
     String sdp,
   ) async {
+    if (_usesNativeCapture) {
+      // Establish that this native plugin can close frame admission BEFORE
+      // opening ReplayKit. Hosted upstream lacks this extension: it must fail
+      // without starting a capture that the navigation barrier cannot revoke.
+      // The fork acknowledges an idle capturer without showing a prompt.
+      try {
+        await _cancelDisplay();
+      } catch (error) {
+        _lastFailure = 'capture-privacy-unavailable';
+        throw VrCastRealtimeException(
+          error is MissingPluginException ? 501 : 503,
+          'capture-privacy-unavailable',
+        );
+      }
+      // A route change or cancellation may arrive while awaiting native ACK.
+      // Never start a new capture after that source/lease has been revoked.
+      _checkLive(session);
+    }
     final stream = await _captureDisplay({
       'audio': false,
       'video': {'width': 1280, 'height': 720, 'frameRate': 24},
@@ -454,6 +476,7 @@ class VrCastRealtimeHost extends ChangeNotifier {
 
   static const _failureReasons = {
     'capture-platform-unavailable',
+    'capture-privacy-unavailable',
     'source-unavailable',
     'invalid-offer',
     'session-cancelled',
