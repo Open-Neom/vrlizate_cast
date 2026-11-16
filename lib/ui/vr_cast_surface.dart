@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -204,12 +205,16 @@ class _VrCastSurfaceState extends State<VrCastSurface>
       if (rgba == null || !mounted || !_foreground || !widget.enabled) {
         return null;
       }
-      return await compute(_encodeJpeg, (
-        rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),
+      final rawBytes = rgba.buffer.asUint8List(
+        rgba.offsetInBytes,
+        rgba.lengthInBytes,
+      );
+      return await _PersistentCastJpegWorker.encode(
+        rawBytes,
         image.width,
         image.height,
         widget.host.jpegQuality,
-      ));
+      );
     } finally {
       image.dispose();
     }
@@ -238,4 +243,81 @@ Uint8List _encodeJpeg((Uint8List, int, int, int) data) {
     numChannels: 4,
   );
   return img.encodeJpg(image, quality: data.$4);
+}
+
+/// Persistent warm background isolate with zero-copy [TransferableTypedData]
+/// handoff so Visor -> Joystick preview streaming avoids spawning/destroying a
+/// fresh Dart Isolate on every captured frame.
+abstract final class _PersistentCastJpegWorker {
+  static Future<SendPort>? _workerPort;
+  static int _nextRequestId = 0;
+  static final Map<int, Completer<Uint8List>> _pending = {};
+
+  static Future<Uint8List> encode(
+    Uint8List rgba,
+    int width,
+    int height,
+    int quality,
+  ) async {
+    if (kIsWeb) {
+      return _encodeJpeg((rgba, width, height, quality));
+    }
+    try {
+      final port = await (_workerPort ??= _spawn());
+      final id = ++_nextRequestId;
+      final completer = Completer<Uint8List>();
+      _pending[id] = completer;
+      port.send((
+        id,
+        TransferableTypedData.fromList([rgba]),
+        width,
+        height,
+        quality,
+      ));
+      return await completer.future;
+    } on Object {
+      return compute(_encodeJpeg, (rgba, width, height, quality));
+    }
+  }
+
+  static Future<SendPort> _spawn() async {
+    final initPort = ReceivePort();
+    final replies = ReceivePort();
+    replies.listen((message) {
+      if (message is (int, TransferableTypedData)) {
+        final completer = _pending.remove(message.$1);
+        completer?.complete(message.$2.materialize().asUint8List());
+      } else if (message is (int, Object)) {
+        final completer = _pending.remove(message.$1);
+        completer?.completeError(message.$2);
+      }
+    });
+    await Isolate.spawn(
+      _workerMain,
+      (initPort.sendPort, replies.sendPort),
+      debugName: 'vrlizate_cast_jpeg_worker',
+      errorsAreFatal: false,
+    );
+    final sendPort = await initPort.first as SendPort;
+    initPort.close();
+    return sendPort;
+  }
+
+  static void _workerMain((SendPort, SendPort) ports) {
+    final (initSendPort, replySendPort) = ports;
+    final inbox = ReceivePort();
+    initSendPort.send(inbox.sendPort);
+    inbox.listen((msg) {
+      if (msg is (int, TransferableTypedData, int, int, int)) {
+        final (id, transferable, w, h, q) = msg;
+        try {
+          final bytes = transferable.materialize().asUint8List();
+          final jpg = _encodeJpeg((bytes, w, h, q));
+          replySendPort.send((id, TransferableTypedData.fromList([jpg])));
+        } catch (err) {
+          replySendPort.send((id, err.toString()));
+        }
+      }
+    });
+  }
 }
