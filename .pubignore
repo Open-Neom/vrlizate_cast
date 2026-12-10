@@ -50,4 +50,4 @@ flutter_export_environment.sh
 *.jks
 *.keystore
 *.mobileprovision
-third_party/*/example/
+third_party/

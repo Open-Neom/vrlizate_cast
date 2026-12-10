@@ -3,6 +3,13 @@ description: Demand-driven LAN spectator preview, quality presets, PIN access po
 version: 1.0.0
 homepage: https://github.com/Open-Neom/vrlizate_cast
 repository: https://github.com/Open-Neom/vrlizate_cast
+issue_tracker: https://github.com/Open-Neom/vrlizate_cast/issues
+topics:
+  - vr
+  - virtual-reality
+  - webrtc
+  - streaming
+  - flutter
 
 environment:
   sdk: ^3.10.0
