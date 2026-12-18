@@ -17,10 +17,11 @@ import '../models/vr_cast_telemetry_snapshot.dart';
 import 'vr_cast_server_transport.dart';
 import 'vr_cast_transport_factory.dart';
 import 'vr_cast_realtime_host.dart';
+import 'package:vrlizate_commons/vrlizate_commons.dart' show VrSintReactiveMixin;
 
 /// Authenticated LAN cast: a bounded JPEG preview plus an optional, single
 /// WebRTC video session. The active immersive source owns capture admission.
-class VrCastHost extends ChangeNotifier {
+class VrCastHost extends ChangeNotifier with VrSintReactiveMixin {
   VrCastHost({
     int? frameWidth,
     int? framesPerSecond,

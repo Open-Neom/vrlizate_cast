@@ -10,12 +10,13 @@ import '../models/vr_cast_video_progress_watchdog.dart';
 import '../models/vr_cast_sdp_policy.dart';
 import '../models/vr_cast_session.dart';
 import 'vr_cast_signaling_client.dart';
+import 'package:vrlizate_commons/vrlizate_commons.dart' show VrSintReactiveMixin;
 
 enum VrCastRealtimeReceiverState { connecting, playing, unavailable, closed }
 
 /// A single receive-only LAN peer. It never opens a camera or microphone and
 /// cannot send controller commands. JPEG remains an independent fallback.
-class VrCastRealtimeReceiver extends ChangeNotifier {
+class VrCastRealtimeReceiver extends ChangeNotifier with VrSintReactiveMixin {
   VrCastRealtimeReceiver(
     this.session, {
     VrCastSignalingClient? signaling,

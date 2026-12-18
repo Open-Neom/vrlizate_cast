@@ -12,12 +12,15 @@ topics:
   - flutter
 
 environment:
-  sdk: ^3.10.0
-  flutter: ">=3.44.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  sint: ^2.4.0
+  vrlizate_commons: ^1.0.0
+  vrlizate_core: ^1.0.0
   # Apps' portable ZIP profiles pin archive 4.3.0. image 4.11 uses decodeLazy
   # from newer archive versions despite its permissive dependency constraint.
   image: '>=4.9.1 <4.11.0'

@@ -2,3 +2,5 @@
 build/
 .pub/
 .flutter-plugins*
+
+pubspec_overrides.yaml

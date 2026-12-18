@@ -8,10 +8,11 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../utils/constants/vr_cast_signaling_constants.dart';
 import '../models/vr_cast_sdp_policy.dart';
 import 'vr_cast_native_display_capture.dart';
+import 'package:vrlizate_commons/vrlizate_commons.dart' show VrSintReactiveMixin;
 
 /// One foreground, video-only LAN spectator. Screen capture belongs to the
 /// same source/lease as the HTTP cast and is revoked when that source changes.
-class VrCastRealtimeHost extends ChangeNotifier {
+class VrCastRealtimeHost extends ChangeNotifier with VrSintReactiveMixin {
   VrCastRealtimeHost({
     @visibleForTesting
     Future<MediaStream> Function(Map<String, dynamic>)? captureDisplay,
