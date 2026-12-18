@@ -2,3 +2,7 @@
 dependency_overrides:
   flutter_webrtc:
     path: third_party/flutter_webrtc
+  vrlizate_core:
+    path: ../vrlizate_core
+  vrlizate_commons:
+    path: ../vrlizate_commons
